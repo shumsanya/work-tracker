@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Фіксація виконання робіт</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 20px;
+    color: #2d3748;
+  }
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    overflow: hidden;
+  }
+  header {
+    background: linear-gradient(135deg, #4c51bf 0%, #6b46c1 100%);
+    color: #fff;
+    padding: 28px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { font-size: 26px; margin-bottom: 6px; }
+  header p { opacity: 0.9; font-size: 14px; }
+
+  .sync-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.16);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #cbd5e0;
+  }
+  .dot.ok { background: #48bb78; }
+  .dot.syncing { background: #ecc94b; animation: pulse 1s infinite; }
+  .dot.err { background: #f56565; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 20px 32px;
+    background: #f7fafc;
+    border-bottom: 1px solid #e2e8f0;
+    align-items: center;
+  }
+  .tabs { display: flex; gap: 4px; background: #edf2f7; padding: 4px; border-radius: 10px; }
+  .tab {
+    padding: 8px 18px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #4a5568;
+    transition: all 0.2s;
+  }
+  .tab.active { background: #fff; color: #4c51bf; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+  .tab:hover:not(.active) { color: #2d3748; }
+
+  .add-form { display: flex; gap: 8px; margin-left: auto; flex: 1; min-width: 250px; max-width: 420px; }
+  .add-form input {
+    flex: 1;
+    padding: 9px 14px;
+    border: 1px solid #cbd5e0;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .add-form input:focus { border-color: #667eea; }
+  .btn {
+    padding: 9px 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: #4c51bf; color: #fff; }
+  .btn-primary:hover { background: #434190; }
+  .btn-secondary { background: #edf2f7; color: #4a5568; }
+  .btn-secondary:hover { background: #e2e8f0; }
+
+  .content { padding: 24px 32px; }
+
+  .today-table { width: 100%; border-collapse: collapse; }
+  .today-table th {
+    text-align: left;
+    padding: 12px 16px;
+    background: #f7fafc;
+    color: #4a5568;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .today-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #edf2f7;
+    font-size: 15px;
+  }
+  .today-table tr:hover td { background: #f7fafc; }
+  .today-table .count-cell { text-align: center; }
+  .today-table .count-value {
+    display: inline-block;
+    min-width: 50px;
+    font-weight: 700;
+    font-size: 18px;
+    color: #4c51bf;
+  }
+  .counter { display: inline-flex; align-items: center; gap: 6px; }
+  .counter button {
+    width: 34px; height: 34px;
+    border: 1px solid #cbd5e0;
+    background: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: 600;
+    color: #4a5568;
+    transition: all 0.15s;
+  }
+  .counter button:hover { background: #edf2f7; border-color: #4c51bf; color: #4c51bf; }
+  .counter button:active { transform: scale(0.92); }
+
+  .delete-btn {
+    background: transparent;
+    border: none;
+    color: #a0aec0;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    transition: all 0.2s;
+  }
+  .delete-btn:hover { color: #e53e3e; background: #fed7d7; }
+  .delete-confirm {
+    background: #e53e3e;
+    color: #fff;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .period-wrapper { overflow-x: auto; }
+  .period-table { width: 100%; border-collapse: collapse; min-width: 600px; }
+  .period-table th, .period-table td {
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    text-align: center;
+    font-size: 14px;
+  }
+  .period-table th {
+    background: #4c51bf;
+    color: #fff;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+  }
+  .period-table th:first-child, .period-table td:first-child {
+    text-align: left;
+    font-weight: 500;
+    position: sticky;
+    left: 0;
+    background: #fff;
+    z-index: 1;
+    min-width: 180px;
+  }
+  .period-table th:first-child { background: #4c51bf; z-index: 2; }
+  .period-table tr:nth-child(even) td:not(:first-child) { background: #f7fafc; }
+  .period-table td:not(:first-child):hover { background: #edf2f7; }
+  .period-table .total-cell {
+    font-weight: 700;
+    color: #4c51bf;
+    background: #ebf4ff !important;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #a0aec0;
+  }
+  .empty-state p { font-size: 15px; }
+
+  .info-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #ebf4ff;
+    border-radius: 10px;
+    font-size: 14px;
+    color: #4c51bf;
+  }
+  .info-bar strong { font-size: 16px; }
+
+  .sync-hint {
+    padding: 12px 32px;
+    background: #f7fafc;
+    color: #4a5568;
+    font-size: 13px;
+    text-align: center;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  @media (max-width: 640px) {
+    body { padding: 10px; }
+    header { padding: 20px; }
+    header h1 { font-size: 20px; }
+    .toolbar { padding: 16px; }
+    .content { padding: 16px; }
+    .add-form { margin-left: 0; width: 100%; max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>📋 Фіксація виконання робіт</h1>
+      <p>Сьогодні: <span id="todayLabel"></span></p>
+    </div>
+    <div class="sync-badge">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Очікування підключення...</span>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tabs">
+      <button class="tab active" data-view="today">Сьогодні</button>
+      <button class="tab" data-view="period">Весь період</button>
+    </div>
+    <button class="btn btn-secondary" id="refreshBtn" title="Оновити дані з Google Таблиці">↻ Оновити</button>
+    <form class="add-form" id="addForm">
+      <input type="text" id="newTask" placeholder="Нова назва роботи..." maxlength="80" required>
+      <button type="submit" class="btn btn-primary">+ Додати</button>
+    </form>
+  </div>
+
+  <div class="content">
+    <div id="todayView">
+      <div class="info-bar">
+        <span>📅 Дата: <strong id="dateInfo"></strong></span>
+        <span>Видів робіт: <strong id="totalCount">0</strong></span>
+      </div>
+      <table class="today-table">
+        <thead>
+          <tr>
+            <th style="width: 55%">Назва роботи</th>
+            <th style="width: 30%; text-align:center;" id="todayColHeader">Кількість</th>
+            <th style="width: 15%"></th>
+          </tr>
+        </thead>
+        <tbody id="todayBody"></tbody>
+      </table>
+      <div id="todayEmpty" class="empty-state" style="display:none;">
+        <p>На сьогодні ще немає записів. Додайте роботу через форму вище ↑</p>
+      </div>
+    </div>
+
+    <div id="periodView" style="display:none;">
+      <div class="info-bar">
+        <span>📊 Зведена таблиця за весь період</span>
+        <span>Днів з даними: <strong id="daysCount">0</strong></span>
+      </div>
+      <div class="period-wrapper">
+        <table class="period-table">
+          <thead id="periodHead"></thead>
+          <tbody id="periodBody"></tbody>
+        </table>
+      </div>
+      <div id="periodEmpty" class="empty-state" style="display:none;">
+        <p>Немає даних для відображення</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sync-hint" id="footerHint">
+    🔗 Дані синхронізуються з Google Таблицею через Google Apps Script.
+  </div>
+</div>
+
+<script>
+  // =========================================================================
+  // НАЛАШТУВАННЯ: вставте сюди URL вашого Web App з Google Apps Script
+  // =========================================================================
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwE7XirKke96FDNJw0D1m9I_ECmTmZ67grXjbOpbJuj3wiun2dFU88FZ_MVxG0Y_rtmzw/exec';
+
+  let data = {}; // формат: { "2026-12-12": { "Встановлено вікон": 3 } }
+  let currentView = 'today';
+  let pendingDelete = null;
+  const debounceTimers = {};
+
+  function todayKey() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function formatDateUA(isoDate) {
+    const d = new Date(isoDate + 'T00:00:00');
+    const months = ['січня','лютого','березня','квітня','травня','червня',
+                    'липня','серпня','вересня','жовтня','листопада','грудня'];
+    const days = ['неділя','понеділок','вівторок','середа','четвер','п'ятниця','субота'];
+    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${days[d.getDay()]}`;
+  }
+
+  function setStatus(state, text) {
+    const dot = document.getElementById('statusDot');
+    const label = document.getElementById('statusText');
+    dot.className = 'dot ' + state;
+    label.textContent = text;
+  }
+
+  // ===== Завантаження даних з Google Таблиці =====
+  async function fetchAllData() {
+    if (!API_URL || API_URL.startsWith('ВСТАВТЕ')) {
+      setStatus('err', 'Вкажіть API_URL у файлі index.html');
+      return;
+    }
+    setStatus('syncing', 'Завантаження...');
+    try {
+      const res = await fetch(API_URL);
+      const json = await res.json();
+      if (json.status === 'ok') {
+        data = json.data || {};
+        setStatus('ok', 'Синхронізовано з Google Sheets');
+        render();
+      } else {
+        setStatus('err', 'Помилка: ' + (json.message || 'невідома'));
+      }
+    } catch (err) {
+      setStatus('err', 'Немає зв’язку з Google Sheets');
+      console.error(err);
+    }
+  }
+
+  // ===== Відправка змін у Google Таблицю =====
+  async function sendAction(payload) {
+    if (!API_URL || API_URL.startsWith('ВСТАВТЕ')) return;
+    setStatus('syncing', 'Збереження...');
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (json.status === 'ok') {
+        setStatus('ok', 'Збережено в Google Sheets');
+      } else {
+        setStatus('err', 'Помилка збереження');
+      }
+    } catch (err) {
+      setStatus('err', 'Помилка мережі при збереженні');
+      console.error(err);
+    }
+  }
+
+  // ===== Ініціалізація =====
+  const tk = todayKey();
+  document.getElementById('todayLabel').textContent = formatDateUA(tk);
+  document.getElementById('dateInfo').textContent = formatDateUA(tk);
+  document.getElementById('todayColHeader').textContent = `Дата (${tk.slice(5)})`;
+
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      currentView = tab.dataset.view;
+      document.getElementById('todayView').style.display = currentView === 'today' ? '' : 'none';
+      document.getElementById('periodView').style.display = currentView === 'period' ? '' : 'none';
+      render();
+    });
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', fetchAllData);
+
+  document.getElementById('addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('newTask');
+    const name = input.value.trim();
+    if (!name) return;
+
+    const key = todayKey();
+    if (!data[key]) data[key] = {};
+    if (data[key][name] === undefined) {
+      data[key][name] = 0;
+    }
+    input.value = '';
+    render();
+    await sendAction({ action: 'set', date: key, task: name, count: data[key][name] });
+  });
+
+  // ===== Рендер "Сьогодні" =====
+  function renderToday() {
+    const key = todayKey();
+    const dayData = data[key] || {};
+    const tbody = document.getElementById('todayBody');
+    const empty = document.getElementById('todayEmpty');
+    const tasks = Object.keys(dayData);
+
+    document.getElementById('totalCount').textContent = tasks.length;
+
+    if (tasks.length === 0) {
+      tbody.innerHTML = '';
+      empty.style.display = '';
+      return;
+    }
+    empty.style.display = 'none';
+
+    tbody.innerHTML = tasks.map(name => {
+      const count = dayData[name];
+      const isConfirming = pendingDelete === name;
+      return `
+        <tr>
+          <td>${escapeHtml(name)}</td>
+          <td class="count-cell">
+            <div class="counter">
+              <button onclick="changeCount('${escapeAttr(name)}', -1)">−</button>
+              <span class="count-value">${count}</span>
+              <button onclick="changeCount('${escapeAttr(name)}', 1)">+</button>
+            </div>
+          </td>
+          <td style="text-align:right;">
+            ${isConfirming
+              ? `<button class="delete-confirm" onclick="confirmDelete('${escapeAttr(name)}')">Підтвердити</button>`
+              : `<button class="delete-btn" onclick="askDelete('${escapeAttr(name)}')" title="Видалити">✕</button>`
+            }
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // ===== Рендер "Весь період" =====
+  function renderPeriod() {
+    const dates = Object.keys(data).sort();
+    const allTasks = new Set();
+    dates.forEach(d => Object.keys(data[d]).forEach(t => allTasks.add(t)));
+    const tasks = Array.from(allTasks);
+
+    const head = document.getElementById('periodHead');
+    const body = document.getElementById('periodBody');
+    const empty = document.getElementById('periodEmpty');
+
+    document.getElementById('daysCount').textContent = dates.length;
+
+    if (tasks.length === 0 || dates.length === 0) {
+      head.innerHTML = '';
+      body.innerHTML = '';
+      empty.style.display = '';
+      return;
+    }
+    empty.style.display = 'none';
+
+    head.innerHTML = `
+      <tr>
+        <th>Назва роботи</th>
+        ${dates.map(d => `<th title="${formatDateUA(d)}">${d.slice(5)}</th>`).join('')}
+        <th>Σ</th>
+      </tr>
+    `;
+
+    body.innerHTML = tasks.map(name => {
+      let total = 0;
+      const cells = dates.map(d => {
+        const v = (data[d] && data[d][name]) || 0;
+        total += v;
+        return `<td>${v > 0 ? v : ''}</td>`;
+      }).join('');
+      return `
+        <tr>
+          <td>${escapeHtml(name)}</td>
+          ${cells}
+          <td class="total-cell">${total}</td>
+        </tr>
+      `;
+    }).join('');
+
+    let grand = 0;
+    const dayTotals = dates.map(d => {
+      const sum = Object.values(data[d]).reduce((a, b) => a + b, 0);
+      grand += sum;
+      return `<td class="total-cell">${sum}</td>`;
+    }).join('');
+    body.innerHTML += `
+      <tr>
+        <td style="font-weight:700;">Разом за день</td>
+        ${dayTotals}
+        <td class="total-cell">${grand}</td>
+      </tr>
+    `;
+  }
+
+  // ===== Дії користувача =====
+  window.changeCount = function(name, delta) {
+    const key = todayKey();
+    if (!data[key]) data[key] = {};
+    if (data[key][name] === undefined) data[key][name] = 0;
+    const nextVal = Math.max(0, Number(data[key][name]) + delta);
+    data[key][name] = nextVal;
+    render();
+
+    // Debounce 450 мс: при швидких кліках у таблицю піде фінальне число
+    clearTimeout(debounceTimers[name]);
+    debounceTimers[name] = setTimeout(() => {
+      sendAction({ action: 'set', date: key, task: name, count: nextVal });
+    }, 450);
+  };
+
+  window.askDelete = function(name) {
+    pendingDelete = name;
+    render();
+    setTimeout(() => {
+      if (pendingDelete === name) {
+        pendingDelete = null;
+        render();
+      }
+    }, 3500);
+  };
+
+  window.confirmDelete = async function(name) {
+    pendingDelete = null;
+    const key = todayKey();
+    if (data[key]) {
+      delete data[key][name];
+      if (Object.keys(data[key]).length === 0) delete data[key];
+    }
+    render();
+    await sendAction({ action: 'delete', date: key, task: name });
+  };
+
+  function render() {
+    if (currentView === 'today') renderToday();
+    else renderPeriod();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function escapeAttr(s) {
+    return String(s).replace(/\/g,'\\').replace(/'/g,"\'");
+  }
+
+  // Автоматичне завантаження при відкритті сторінки
+  fetchAllData();
+</script>
+</body>
+</html>
