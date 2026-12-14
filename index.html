@@ -312,7 +312,7 @@
 
 <script>
   // =========================================================================
-  // НАЛАШТУВАННЯ: вставте сюди URL вашого Web App з Google Apps Script
+  // НАЛАШТУВАННЯ: URL вашого Web App з Google Apps Script
   // =========================================================================
   const API_URL = 'https://script.google.com/macros/s/AKfycbwE7XirKke96FDNJw0D1m9I_ECmTmZ67grXjbOpbJuj3wiun2dFU88FZ_MVxG0Y_rtmzw/exec';
 
@@ -572,7 +572,7 @@
     return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
   function escapeAttr(s) {
-    return String(s).replace(/\/g,'\\').replace(/'/g,"\'");
+    return String(s).split('\\').join('\\\\').split("'").join("\\'");
   }
 
   // Автоматичне завантаження при відкритті сторінки
