@@ -98,11 +98,17 @@
     font-size: 14px;
     font-weight: 500;
     transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .btn-primary { background: #4c51bf; color: #fff; }
   .btn-primary:hover { background: #434190; }
   .btn-secondary { background: #edf2f7; color: #4a5568; }
   .btn-secondary:hover { background: #e2e8f0; }
+  .btn-report { background: #2f855a; color: #fff; }
+  .btn-report:hover { background: #276749; }
+  .btn-report.copied { background: #38a169; }
 
   .content { padding: 24px 32px; }
 
@@ -223,6 +229,36 @@
   }
   .info-bar strong { font-size: 16px; }
 
+  .report-box {
+    margin-top: 20px;
+    padding: 16px;
+    background: #f0fff4;
+    border: 1px solid #9ae6b4;
+    border-radius: 12px;
+    display: none;
+  }
+  .report-box-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #276749;
+  }
+  .report-box textarea {
+    width: 100%;
+    min-height: 110px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e0;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    color: #2d3748;
+    background: #fff;
+    resize: vertical;
+  }
+
   .sync-hint {
     padding: 12px 32px;
     background: #f7fafc;
@@ -261,8 +297,9 @@
       <button class="tab" data-view="period">Весь період</button>
     </div>
     <button class="btn btn-secondary" id="refreshBtn" title="Оновити дані з Google Таблиці">↻ Оновити</button>
+    <button class="btn btn-report" id="reportBtn" title="Скопіювати виконані за сьогодні роботи в буфер обміну">📄 Сформувати звіт</button>
     <form class="add-form" id="addForm">
-      <input type="text" id="newTask" placeholder="Нова назва роботи..." maxlength="80" required>
+      <input type="text" id="newTask" placeholder="Новий вид роботи у постійний список..." maxlength="80" required>
       <button type="submit" class="btn btn-primary">+ Додати</button>
     </form>
   </div>
@@ -284,7 +321,15 @@
         <tbody id="todayBody"></tbody>
       </table>
       <div id="todayEmpty" class="empty-state" style="display:none;">
-        <p>На сьогодні ще немає записів. Додайте роботу через форму вище ↑</p>
+        <p>Постійний список робіт ще порожній. Додайте перший вид роботи вище ↑</p>
+      </div>
+
+      <div class="report-box" id="reportBox">
+        <div class="report-box-header">
+          <span id="reportBoxTitle">✅ Звіт скопійовано в буфер обміну</span>
+          <button type="button" class="btn btn-secondary" style="padding: 4px 10px; font-size: 12px;" onclick="document.getElementById('reportBox').style.display='none'">Закрити</button>
+        </div>
+        <textarea id="reportText" readonly></textarea>
       </div>
     </div>
 
@@ -306,17 +351,15 @@
   </div>
 
   <div class="sync-hint" id="footerHint">
-    🔗 Дані синхронізуються з Google Таблицею через Google Apps Script.
+    ♻️ Список видів робіт зберігається постійно для кожного дня; кількість за новий день автоматично починається з 0.
   </div>
 </div>
 
 <script>
-  // =========================================================================
-  // НАЛАШТУВАННЯ: URL вашого Web App з Google Apps Script
-  // =========================================================================
   const API_URL = 'https://script.google.com/macros/s/AKfycbwE7XirKke96FDNJw0D1m9I_ECmTmZ67grXjbOpbJuj3wiun2dFU88FZ_MVxG0Y_rtmzw/exec';
 
-  let data = {}; // формат: { "2026-12-12": { "Встановлено вікон": 3 } }
+  let tasks = []; // постійний список назв робіт: ["Встановлено вікон", ...]
+  let data = {};  // фактичні значення по днях: { "2026-12-15": { "Встановлено вікон": 3 } }
   let currentView = 'today';
   let pendingDelete = null;
   const debounceTimers = {};
@@ -337,6 +380,17 @@
     return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${days[d.getDay()]}`;
   }
 
+  function formatShortDate(isoDate) {
+    const [y, m, d] = isoDate.split('-');
+    return `${d}.${m}.${y}`;
+  }
+
+  function getTodayCount(taskName) {
+    const key = todayKey();
+    if (!data[key] || data[key][taskName] === undefined) return 0;
+    return Number(data[key][taskName]) || 0;
+  }
+
   function setStatus(state, text) {
     const dot = document.getElementById('statusDot');
     const label = document.getElementById('statusText');
@@ -344,7 +398,6 @@
     label.textContent = text;
   }
 
-  // ===== Завантаження даних з Google Таблиці =====
   async function fetchAllData() {
     if (!API_URL || API_URL.startsWith('ВСТАВТЕ')) {
       setStatus('err', 'Вкажіть API_URL у файлі index.html');
@@ -356,6 +409,13 @@
       const json = await res.json();
       if (json.status === 'ok') {
         data = json.data || {};
+        if (Array.isArray(json.tasks)) {
+          tasks = json.tasks.slice();
+        } else {
+          const set = new Set();
+          Object.keys(data).forEach(d => Object.keys(data[d]).forEach(t => set.add(t)));
+          tasks = Array.from(set);
+        }
         setStatus('ok', 'Синхронізовано з Google Sheets');
         render();
       } else {
@@ -367,7 +427,6 @@
     }
   }
 
-  // ===== Відправка змін у Google Таблицю =====
   async function sendAction(payload) {
     if (!API_URL || API_URL.startsWith('ВСТАВТЕ')) return;
     setStatus('syncing', 'Збереження...');
@@ -389,7 +448,73 @@
     }
   }
 
-  // ===== Ініціалізація =====
+  // ===== Формування звіту та копіювання в буфер обміну =====
+  async function generateAndCopyReport() {
+    const key = todayKey();
+    const dayData = data[key] || {};
+
+    // Зберігаємо порядок зі списку tasks, а також додаємо будь-які записи за сьогодні з count > 0
+    const orderedNames = [...tasks];
+    Object.keys(dayData).forEach(name => {
+      if (!orderedNames.includes(name)) orderedNames.push(name);
+    });
+
+    const completed = orderedNames
+      .map(name => ({ name, count: getTodayCount(name) }))
+      .filter(item => item.count > 0);
+
+    const btn = document.getElementById('reportBtn');
+    const box = document.getElementById('reportBox');
+    const title = document.getElementById('reportBoxTitle');
+    const textarea = document.getElementById('reportText');
+
+    if (completed.length === 0) {
+      textarea.value = `Звіт за ${formatShortDate(key)}: виконаних робіт (більше 0) поки немає.`;
+      title.textContent = '⚠️ Немає робіт із кількістю більше 0 за сьогодні';
+      box.style.display = 'block';
+      return;
+    }
+
+    const lines = completed.map((item, idx) => `${idx + 1}. ${item.name} — ${item.count}`);
+    const reportString = `Звіт за ${formatShortDate(key)}:\n` + lines.join('\n');
+
+    textarea.value = reportString;
+    box.style.display = 'block';
+
+    let copied = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(reportString);
+        copied = true;
+      } catch (e) {
+        copied = false;
+      }
+    }
+
+    if (!copied) {
+      textarea.focus();
+      textarea.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch (e) {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      title.textContent = '✅ Звіт скопійовано в буфер обміну — можна вставляти (Ctrl+V / Вставити)';
+      const origHtml = btn.innerHTML;
+      btn.classList.add('copied');
+      btn.innerHTML = '✓ Скопійовано!';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = origHtml;
+      }, 2200);
+    } else {
+      title.textContent = '📋 Звіт сформовано (виділіть текст нижче та скопіюйте вручну)';
+    }
+  }
+
   const tk = todayKey();
   document.getElementById('todayLabel').textContent = formatDateUA(tk);
   document.getElementById('dateInfo').textContent = formatDateUA(tk);
@@ -407,6 +532,7 @@
   });
 
   document.getElementById('refreshBtn').addEventListener('click', fetchAllData);
+  document.getElementById('reportBtn').addEventListener('click', generateAndCopyReport);
 
   document.getElementById('addForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -415,22 +541,22 @@
     if (!name) return;
 
     const key = todayKey();
+    if (!tasks.includes(name)) {
+      tasks.push(name);
+    }
     if (!data[key]) data[key] = {};
     if (data[key][name] === undefined) {
       data[key][name] = 0;
     }
+
     input.value = '';
     render();
-    await sendAction({ action: 'set', date: key, task: name, count: data[key][name] });
+    await sendAction({ action: 'addTask', date: key, task: name, count: data[key][name] });
   });
 
-  // ===== Рендер "Сьогодні" =====
   function renderToday() {
-    const key = todayKey();
-    const dayData = data[key] || {};
     const tbody = document.getElementById('todayBody');
     const empty = document.getElementById('todayEmpty');
-    const tasks = Object.keys(dayData);
 
     document.getElementById('totalCount').textContent = tasks.length;
 
@@ -442,7 +568,7 @@
     empty.style.display = 'none';
 
     tbody.innerHTML = tasks.map(name => {
-      const count = dayData[name];
+      const count = getTodayCount(name);
       const isConfirming = pendingDelete === name;
       return `
         <tr>
@@ -456,8 +582,8 @@
           </td>
           <td style="text-align:right;">
             ${isConfirming
-              ? `<button class="delete-confirm" onclick="confirmDelete('${escapeAttr(name)}')">Підтвердити</button>`
-              : `<button class="delete-btn" onclick="askDelete('${escapeAttr(name)}')" title="Видалити">✕</button>`
+              ? `<button class="delete-confirm" onclick="confirmDelete('${escapeAttr(name)}')">Видалити зі списку</button>`
+              : `<button class="delete-btn" onclick="askDelete('${escapeAttr(name)}')" title="Видалити вид роботи">✕</button>`
             }
           </td>
         </tr>
@@ -465,12 +591,11 @@
     }).join('');
   }
 
-  // ===== Рендер "Весь період" =====
   function renderPeriod() {
     const dates = Object.keys(data).sort();
-    const allTasks = new Set();
-    dates.forEach(d => Object.keys(data[d]).forEach(t => allTasks.add(t)));
-    const tasks = Array.from(allTasks);
+    const allTasksSet = new Set(tasks);
+    dates.forEach(d => Object.keys(data[d] || {}).forEach(t => allTasksSet.add(t)));
+    const periodTasks = Array.from(allTasksSet);
 
     const head = document.getElementById('periodHead');
     const body = document.getElementById('periodBody');
@@ -478,7 +603,7 @@
 
     document.getElementById('daysCount').textContent = dates.length;
 
-    if (tasks.length === 0 || dates.length === 0) {
+    if (periodTasks.length === 0 || dates.length === 0) {
       head.innerHTML = '';
       body.innerHTML = '';
       empty.style.display = '';
@@ -494,7 +619,7 @@
       </tr>
     `;
 
-    body.innerHTML = tasks.map(name => {
+    body.innerHTML = periodTasks.map(name => {
       let total = 0;
       const cells = dates.map(d => {
         const v = (data[d] && data[d][name]) || 0;
@@ -512,7 +637,7 @@
 
     let grand = 0;
     const dayTotals = dates.map(d => {
-      const sum = Object.values(data[d]).reduce((a, b) => a + b, 0);
+      const sum = Object.values(data[d] || {}).reduce((a, b) => a + (Number(b) || 0), 0);
       grand += sum;
       return `<td class="total-cell">${sum}</td>`;
     }).join('');
@@ -525,16 +650,14 @@
     `;
   }
 
-  // ===== Дії користувача =====
   window.changeCount = function(name, delta) {
     const key = todayKey();
     if (!data[key]) data[key] = {};
-    if (data[key][name] === undefined) data[key][name] = 0;
-    const nextVal = Math.max(0, Number(data[key][name]) + delta);
+    const current = getTodayCount(name);
+    const nextVal = Math.max(0, current + delta);
     data[key][name] = nextVal;
     render();
 
-    // Debounce 450 мс: при швидких кліках у таблицю піде фінальне число
     clearTimeout(debounceTimers[name]);
     debounceTimers[name] = setTimeout(() => {
       sendAction({ action: 'set', date: key, task: name, count: nextVal });
@@ -554,13 +677,14 @@
 
   window.confirmDelete = async function(name) {
     pendingDelete = null;
+    tasks = tasks.filter(t => t !== name);
     const key = todayKey();
-    if (data[key]) {
+    if (data[key] && data[key][name] !== undefined) {
       delete data[key][name];
       if (Object.keys(data[key]).length === 0) delete data[key];
     }
     render();
-    await sendAction({ action: 'delete', date: key, task: name });
+    await sendAction({ action: 'deleteTask', date: key, task: name });
   };
 
   function render() {
@@ -575,7 +699,6 @@
     return String(s).split('\\').join('\\\\').split("'").join("\\'");
   }
 
-  // Автоматичне завантаження при відкритті сторінки
   fetchAllData();
 </script>
 </body>
