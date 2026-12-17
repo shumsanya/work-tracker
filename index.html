@@ -351,18 +351,37 @@
   </div>
 
   <div class="sync-hint" id="footerHint">
-    ♻️ Список видів робіт зберігається постійно для кожного дня; кількість за новий день автоматично починається з 0.
+    ♻️ Список видів робіт унікальний і зберігається постійно для кожного дня; кількість за новий день автоматично починається з 0.
   </div>
 </div>
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbwE7XirKke96FDNJw0D1m9I_ECmTmZ67grXjbOpbJuj3wiun2dFU88FZ_MVxG0Y_rtmzw/exec';
 
-  let tasks = []; // постійний список назв робіт: ["Встановлено вікон", ...]
-  let data = {};  // фактичні значення по днях: { "2026-12-15": { "Встановлено вікон": 3 } }
+  let tasks = []; // унікальний постійний список назв робіт
+  let data = {};  // фактичні значення по днях
   let currentView = 'today';
   let pendingDelete = null;
   const debounceTimers = {};
+
+  function normalizeTaskName(name) {
+    if (!name) return '';
+    return String(name).trim().replace(/\s+/g, ' ');
+  }
+
+  function uniqueTasks(list) {
+    const seen = new Set();
+    const out = [];
+    (list || []).forEach(raw => {
+      const clean = normalizeTaskName(raw);
+      const key = clean.toLowerCase();
+      if (clean && !seen.has(key)) {
+        seen.add(key);
+        out.push(clean);
+      }
+    });
+    return out;
+  }
 
   function todayKey() {
     const d = new Date();
@@ -387,8 +406,17 @@
 
   function getTodayCount(taskName) {
     const key = todayKey();
-    if (!data[key] || data[key][taskName] === undefined) return 0;
-    return Number(data[key][taskName]) || 0;
+    if (!data[key]) return 0;
+    if (data[key][taskName] !== undefined) return Number(data[key][taskName]) || 0;
+
+    // Пошук без урахування регістру / зайвих пробілів
+    const target = normalizeTaskName(taskName).toLowerCase();
+    for (const k of Object.keys(data[key])) {
+      if (normalizeTaskName(k).toLowerCase() === target) {
+        return Number(data[key][k]) || 0;
+      }
+    }
+    return 0;
   }
 
   function setStatus(state, text) {
@@ -410,11 +438,11 @@
       if (json.status === 'ok') {
         data = json.data || {};
         if (Array.isArray(json.tasks)) {
-          tasks = json.tasks.slice();
+          tasks = uniqueTasks(json.tasks);
         } else {
-          const set = new Set();
-          Object.keys(data).forEach(d => Object.keys(data[d]).forEach(t => set.add(t)));
-          tasks = Array.from(set);
+          const all = [];
+          Object.keys(data).forEach(d => Object.keys(data[d] || {}).forEach(t => all.push(t)));
+          tasks = uniqueTasks(all);
         }
         setStatus('ok', 'Синхронізовано з Google Sheets');
         render();
@@ -448,16 +476,11 @@
     }
   }
 
-  // ===== Формування звіту та копіювання в буфер обміну =====
   async function generateAndCopyReport() {
     const key = todayKey();
     const dayData = data[key] || {};
 
-    // Зберігаємо порядок зі списку tasks, а також додаємо будь-які записи за сьогодні з count > 0
-    const orderedNames = [...tasks];
-    Object.keys(dayData).forEach(name => {
-      if (!orderedNames.includes(name)) orderedNames.push(name);
-    });
+    const orderedNames = uniqueTasks([...tasks, ...Object.keys(dayData)]);
 
     const completed = orderedNames
       .map(name => ({ name, count: getTodayCount(name) }))
@@ -537,27 +560,32 @@
   document.getElementById('addForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const input = document.getElementById('newTask');
-    const name = input.value.trim();
-    if (!name) return;
+    const cleanName = normalizeTaskName(input.value);
+    if (!cleanName) return;
+
+    const targetKey = cleanName.toLowerCase();
+    const existingName = tasks.find(t => t.toLowerCase() === targetKey);
+    const finalName = existingName || cleanName;
 
     const key = todayKey();
-    if (!tasks.includes(name)) {
-      tasks.push(name);
+    if (!existingName) {
+      tasks.push(finalName);
     }
     if (!data[key]) data[key] = {};
-    if (data[key][name] === undefined) {
-      data[key][name] = 0;
+    if (data[key][finalName] === undefined) {
+      data[key][finalName] = getTodayCount(finalName);
     }
 
     input.value = '';
     render();
-    await sendAction({ action: 'addTask', date: key, task: name, count: data[key][name] });
+    await sendAction({ action: 'addTask', date: key, task: finalName, count: data[key][finalName] });
   });
 
   function renderToday() {
     const tbody = document.getElementById('todayBody');
     const empty = document.getElementById('todayEmpty');
 
+    tasks = uniqueTasks(tasks);
     document.getElementById('totalCount').textContent = tasks.length;
 
     if (tasks.length === 0) {
@@ -593,9 +621,9 @@
 
   function renderPeriod() {
     const dates = Object.keys(data).sort();
-    const allTasksSet = new Set(tasks);
-    dates.forEach(d => Object.keys(data[d] || {}).forEach(t => allTasksSet.add(t)));
-    const periodTasks = Array.from(allTasksSet);
+    const rawTasks = [...tasks];
+    dates.forEach(d => Object.keys(data[d] || {}).forEach(t => rawTasks.push(t)));
+    const periodTasks = uniqueTasks(rawTasks);
 
     const head = document.getElementById('periodHead');
     const body = document.getElementById('periodBody');
@@ -620,9 +648,16 @@
     `;
 
     body.innerHTML = periodTasks.map(name => {
+      const key = name.toLowerCase();
       let total = 0;
       const cells = dates.map(d => {
-        const v = (data[d] && data[d][name]) || 0;
+        const dayObj = data[d] || {};
+        let v = 0;
+        for (const k of Object.keys(dayObj)) {
+          if (normalizeTaskName(k).toLowerCase() === key) {
+            v = Math.max(v, Number(dayObj[k]) || 0);
+          }
+        }
         total += v;
         return `<td>${v > 0 ? v : ''}</td>`;
       }).join('');
@@ -637,7 +672,13 @@
 
     let grand = 0;
     const dayTotals = dates.map(d => {
-      const sum = Object.values(data[d] || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+      const dayObj = data[d] || {};
+      const byTask = {};
+      for (const k of Object.keys(dayObj)) {
+        const tk = normalizeTaskName(k).toLowerCase();
+        byTask[tk] = Math.max(byTask[tk] || 0, Number(dayObj[k]) || 0);
+      }
+      const sum = Object.values(byTask).reduce((a, b) => a + b, 0);
       grand += sum;
       return `<td class="total-cell">${sum}</td>`;
     }).join('');
@@ -677,10 +718,15 @@
 
   window.confirmDelete = async function(name) {
     pendingDelete = null;
-    tasks = tasks.filter(t => t !== name);
+    const targetKey = normalizeTaskName(name).toLowerCase();
+    tasks = tasks.filter(t => normalizeTaskName(t).toLowerCase() !== targetKey);
     const key = todayKey();
-    if (data[key] && data[key][name] !== undefined) {
-      delete data[key][name];
+    if (data[key]) {
+      for (const k of Object.keys(data[key])) {
+        if (normalizeTaskName(k).toLowerCase() === targetKey) {
+          delete data[key][k];
+        }
+      }
       if (Object.keys(data[key]).length === 0) delete data[key];
     }
     render();
