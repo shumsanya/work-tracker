@@ -62,6 +62,38 @@
       color: #e0e7ff
     }
 
+    #statusText {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex: 1;
+      min-width: 0
+    }
+
+    .status-message {
+      min-width: 0
+    }
+
+    .status-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      color: #c7d2fe;
+      border-left: 1px solid #ffffff26;
+      padding-left: 12px
+    }
+
+    .status-summary span {
+      white-space: nowrap
+    }
+
+    .status-summary strong {
+      color: #fff
+    }
+
     .dot {
       width: 9px;
       height: 9px;
@@ -488,6 +520,18 @@
         font-size: 13px
       }
 
+      #statusText {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 7px
+      }
+
+      .status-summary {
+        justify-content: flex-start;
+        border-left: 0;
+        padding-left: 0
+      }
+
       th,
       td {
         padding: 11px 9px
@@ -517,7 +561,16 @@
   <main class="app">
     <header class="top">
       <h1>Облік виконаних робіт</h1>
-      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Підключення…</span></div>
+      <div class="status">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">
+          <span class="status-message" id="statusMessage">Підключення…</span>
+          <span class="status-summary">
+            <span>Дата: <strong id="todayDate"></strong></span>
+            <span>Робіт у списку: <strong id="taskCount">0</strong></span>
+          </span>
+        </span>
+      </div>
     </header>
     <nav class="toolbar">
       <div class="toolbar-top">
@@ -531,8 +584,6 @@
     </nav>
     <section class="main">
       <section class="view" id="todayView">
-        <div class="summary"><span>Дата: <strong id="todayDate"></strong></span><span>Робіт у списку: <strong
-              id="taskCount">0</strong></span></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -592,7 +643,7 @@
     const $ = id => document.getElementById(id);
     function localDateKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
     function dateUA(key) { return new Date(`${key}T12:00:00`).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) }
-    function status(kind, message) { $('statusDot').className = 'dot ' + kind; $('statusText').textContent = message }
+    function status(kind, message) { $('statusDot').className = 'dot ' + kind; $('statusMessage').textContent = message }
     function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
     function countForToday(task) { return Number((data[localDateKey()] || {})[task] || 0) }
     async function apiGet() { const r = await fetch(`${API_URL}?user=${encodeURIComponent(userId)}&t=${Date.now()}`); const j = await r.json(); if (j.status !== 'ok') throw Error((j.message || 'Не вдалося завантажити дані') + ' [сервер: ' + (j.version || 'версія не визначена') + ']'); tasks = j.tasks || []; data = j.data || {}; render(); }
