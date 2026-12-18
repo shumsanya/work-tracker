@@ -9,8 +9,8 @@
 </style></head>
 <body><main class="app">
 <header class="top"><h1>Облік виконаних робіт</h1><p id="dateLabel">Завантаження дати…</p><div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Підключення…</span></div></header>
-<nav class="toolbar"><div class="tabs"><button class="tab active" data-view="today">Сьогодні</button><button class="tab" data-view="period">Весь період</button></div><button class="btn btn-light" id="refreshBtn" type="button">↻ Оновити</button><form class="add-wrap" id="addForm"><input id="newTask" maxlength="80" placeholder="Назва нової роботи" required><button class="btn btn-primary" type="submit">+ Додати</button></form></nav>
-<section class="main"><section class="view" id="todayView"><div class="summary"><span>Дата: <strong id="todayDate"></strong></span><span>Робіт у списку: <strong id="taskCount">0</strong></span></div><div class="table-wrap"><table><thead><tr><th>Назва роботи</th><th style="text-align:center">Кількість</th><th></th></tr></thead><tbody id="todayBody"></tbody></table></div><div class="empty" id="todayEmpty" hidden>Список робіт порожній. Додайте першу роботу.</div></section>
+<nav class="toolbar"><div class="tabs"><button class="tab active" data-view="today">Сьогодні</button><button class="tab" data-view="period">Весь період</button></div><button class="btn btn-light" id="refreshBtn" type="button">↻ Оновити</button><button class="btn btn-light" id="reportBtn" type="button">📄 Сформувати звіт</button><form class="add-wrap" id="addForm"><input id="newTask" maxlength="80" placeholder="Назва нової роботи" required><button class="btn btn-primary" type="submit">+ Додати</button></form></nav>
+<section class="main"><section class="view" id="todayView"><div class="summary"><span>Дата: <strong id="todayDate"></strong></span><span>Робіт у списку: <strong id="taskCount">0</strong></span></div><div class="table-wrap"><table><thead><tr><th>Назва роботи</th><th style="text-align:center">Кількість</th><th></th></tr></thead><tbody id="todayBody"></tbody></table></div><div class="empty" id="todayEmpty" hidden>Список робіт порожній. Додайте першу роботу.</div><section id="reportPanel" hidden style="margin-top:18px;padding:16px;border:1px solid #dbe3ee;border-radius:12px;background:#f8fafc"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><strong id="reportStatus">Текст звіту</strong><button class="btn btn-light" id="closeReportBtn" type="button">Закрити</button></div><textarea id="reportText" readonly rows="7" style="display:block;width:100%;resize:vertical;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:14px/1.6 ui-monospace,monospace"></textarea><p style="margin:9px 0 0;color:#64748b;font-size:13px">Якщо копіювання не спрацювало автоматично, виділіть текст і натисніть Ctrl+C.</p></section></section>
 <section class="view" id="periodView" hidden><div class="summary"><span>Підсумок за весь період</span><span>Робіт із результатом: <strong id="periodCount">0</strong></span></div><div class="table-wrap"><table class="period-table"><thead><tr><th>Назва роботи</th><th>Загальна кількість</th></tr></thead><tbody id="periodBody"></tbody></table></div><div class="empty" id="periodEmpty" hidden>Поки немає виконаних робіт із кількістю більше нуля.</div></section></section>
 <footer class="footer">Зміни зберігаються автоматично після кожного натискання.</footer></main>
 <div class="modal-backdrop" id="modal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle"></h2><p id="modalText"></p><input class="edit-input" id="modalInput" hidden maxlength="80"><div class="modal-actions"><button class="btn btn-light" id="modalCancel" type="button">Скасувати</button><button class="btn btn-danger" id="modalConfirm" type="button">Підтвердити</button></div></div></div>
@@ -41,6 +41,31 @@ $('modalCancel').onclick=closeModal;$('modalConfirm').onclick=async()=>{if(!moda
 window.askDelete=encoded=>{const task=decodeURIComponent(encoded);openModal({title:'Видалити роботу?',text:`Робота «${task}» та всі її записи за попередні дні будуть видалені. Цю дію неможливо скасувати.`,confirm:'Видалити повністю',action:{type:'delete',task}})};
 window.editTask=encoded=>{const task=decodeURIComponent(encoded);openModal({title:'Змінити назву роботи',text:'Історія виконання залишиться прив’язаною до цієї роботи.',input:true,value:task,confirm:'Зберегти',action:{type:'rename',task}})};
 $('addForm').addEventListener('submit',async e=>{e.preventDefault();const input=$('newTask'),task=input.value.trim();if(!task)return;input.disabled=true;status('busy','Додавання роботи…');try{await apiPost({action:'addTask',task});input.value='';await apiGet();status('ok','Роботу додано')}catch(err){status('err',err.message)}finally{input.disabled=false}});
+function formatReportDate(key){const [y,m,d]=key.split('-');return `${d}.${m}.${y}`}
+async function generateReport(){
+  const key=localDateKey();
+  const completed=tasks.map(task=>({task,count:Number((data[key]||{})[task]||0)})).filter(item=>item.count>0);
+  const report=completed.length
+    ? `Звіт за ${formatReportDate(key)}\n${completed.map((item,index)=>`${index+1}. ${item.task} — ${item.count}`).join('\n')}`
+    : `Звіт за ${formatReportDate(key)}\nЗа сьогодні немає виконаних робіт.`;
+  $('reportText').value=report;
+  $('reportPanel').hidden=false;
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(report);
+      $('reportStatus').textContent='✓ Звіт скопійовано. Можна вставити через Ctrl+V';
+    }else{
+      $('reportText').focus();$('reportText').select();
+      const copied=document.execCommand('copy');
+      $('reportStatus').textContent=copied?'✓ Звіт скопійовано. Можна вставити через Ctrl+V':'Текст звіту готовий — скопіюйте його вручну';
+    }
+  }catch(error){
+    $('reportText').focus();$('reportText').select();
+    $('reportStatus').textContent='Текст звіту готовий — скопіюйте його через Ctrl+C';
+  }
+}
+$('reportBtn').addEventListener('click',generateReport);
+$('closeReportBtn').addEventListener('click',()=>{$('reportPanel').hidden=true});
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;render()}));$('refreshBtn').addEventListener('click',refresh);
 refresh();
 </script></body></html>
