@@ -34,6 +34,37 @@
   header h1 { font-size: 26px; margin-bottom: 6px; }
   header p { opacity: 0.9; font-size: 14px; }
 
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .user-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.16);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+  }
+  .user-box select, .user-box input {
+    background: rgba(255,255,255,0.92);
+    color: #2d3748;
+    border: none;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+  }
+  .user-box input {
+    width: 120px;
+    display: none;
+  }
+
   .sync-badge {
     display: inline-flex;
     align-items: center;
@@ -283,11 +314,18 @@
   <header>
     <div>
       <h1>📋 Фіксація виконання робіт</h1>
-      <p>Сьогодні: <span id="todayLabel"></span></p>
+      <p>Сьогодні: <span id="todayLabel"></span> · Користувач: <strong id="currentUserLabel">default</strong></p>
     </div>
-    <div class="sync-badge">
-      <span class="dot" id="statusDot"></span>
-      <span id="statusText">Очікування підключення...</span>
+    <div class="header-right">
+      <div class="user-box" title="Перемкнути користувача або додати нового">
+        <span>👤</span>
+        <select id="userSelect"></select>
+        <input type="text" id="customUserInput" placeholder="новий_юзер" maxlength="32">
+      </div>
+      <div class="sync-badge">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Очікування підключення...</span>
+      </div>
     </div>
   </header>
 
@@ -299,7 +337,7 @@
     <button class="btn btn-secondary" id="refreshBtn" title="Оновити дані з Google Таблиці">↻ Оновити</button>
     <button class="btn btn-report" id="reportBtn" title="Скопіювати виконані за сьогодні роботи в буфер обміну">📄 Сформувати звіт</button>
     <form class="add-form" id="addForm">
-      <input type="text" id="newTask" placeholder="Новий вид роботи у постійний список..." maxlength="80" required>
+      <input type="text" id="newTask" placeholder="Новий вид роботи для користувача..." maxlength="80" required>
       <button type="submit" class="btn btn-primary">+ Додати</button>
     </form>
   </div>
@@ -321,7 +359,7 @@
         <tbody id="todayBody"></tbody>
       </table>
       <div id="todayEmpty" class="empty-state" style="display:none;">
-        <p>Постійний список робіт ще порожній. Додайте перший вид роботи вище ↑</p>
+        <p>Список робіт для цього користувача ще порожній. Додайте перший вид роботи вище ↑</p>
       </div>
 
       <div class="report-box" id="reportBox">
@@ -351,15 +389,40 @@
   </div>
 
   <div class="sync-hint" id="footerHint">
-    ♻️ Список видів робіт унікальний і зберігається постійно для кожного дня; кількість за новий день автоматично починається з 0.
+    👥 Мультикористувацький режим: використовуйте параметр <code>?user=ім'я</code> у посиланні або перемикач користувача у шапці.
   </div>
 </div>
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbwE7XirKke96FDNJw0D1m9I_ECmTmZ67grXjbOpbJuj3wiun2dFU88FZ_MVxG0Y_rtmzw/exec';
 
-  let tasks = []; // унікальний постійний список назв робіт
-  let data = {};  // фактичні значення по днях
+  function normalizeUser(raw) {
+    const cleaned = String(raw || '').trim().toLowerCase().replace(/[^a-zа-яіїєґ0-9_-]+/gi, '_').replace(/^_+|_+$/g, '');
+    return cleaned || 'default';
+  }
+
+  function getInitialUser() {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('user');
+    if (fromUrl) {
+      const u = normalizeUser(fromUrl);
+      localStorage.setItem('workTrackerActiveUser', u);
+      return u;
+    }
+    return normalizeUser(localStorage.getItem('workTrackerActiveUser') || 'default');
+  }
+
+  function setUrlUser(user) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('user', user);
+    window.history.replaceState({}, '', url.toString());
+    localStorage.setItem('workTrackerActiveUser', user);
+  }
+
+  let currentUser = getInitialUser();
+  let knownUsers = [currentUser];
+  let tasks = [];
+  let data = {};
   let currentView = 'today';
   let pendingDelete = null;
   const debounceTimers = {};
@@ -404,12 +467,18 @@
     return `${d}.${m}.${y}`;
   }
 
+  function renderUserSelector() {
+    const select = document.getElementById('userSelect');
+    const all = Array.from(new Set(['default', ...knownUsers, currentUser]));
+    select.innerHTML = all.map(u => `<option value="${escapeHtml(u)}" ${u === currentUser ? 'selected' : ''}>${escapeHtml(u)}</option>`).join('')
+      + `<option value="__new__">+ Новий користувач...</option>`;
+    document.getElementById('currentUserLabel').textContent = currentUser;
+  }
+
   function getTodayCount(taskName) {
     const key = todayKey();
     if (!data[key]) return 0;
     if (data[key][taskName] !== undefined) return Number(data[key][taskName]) || 0;
-
-    // Пошук без урахування регістру / зайвих пробілів
     const target = normalizeTaskName(taskName).toLowerCase();
     for (const k of Object.keys(data[key])) {
       if (normalizeTaskName(k).toLowerCase() === target) {
@@ -433,10 +502,12 @@
     }
     setStatus('syncing', 'Завантаження...');
     try {
-      const res = await fetch(API_URL);
+      const endpoint = `${API_URL}?user=${encodeURIComponent(currentUser)}`;
+      const res = await fetch(endpoint);
       const json = await res.json();
       if (json.status === 'ok') {
         data = json.data || {};
+        knownUsers = Array.isArray(json.users) && json.users.length ? json.users.map(normalizeUser) : [currentUser];
         if (Array.isArray(json.tasks)) {
           tasks = uniqueTasks(json.tasks);
         } else {
@@ -444,7 +515,8 @@
           Object.keys(data).forEach(d => Object.keys(data[d] || {}).forEach(t => all.push(t)));
           tasks = uniqueTasks(all);
         }
-        setStatus('ok', 'Синхронізовано з Google Sheets');
+        renderUserSelector();
+        setStatus('ok', `Синхронізовано (${currentUser})`);
         render();
       } else {
         setStatus('err', 'Помилка: ' + (json.message || 'невідома'));
@@ -462,11 +534,11 @@
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...payload, user: currentUser })
       });
       const json = await res.json();
       if (json.status === 'ok') {
-        setStatus('ok', 'Збережено в Google Sheets');
+        setStatus('ok', `Збережено (${currentUser})`);
       } else {
         setStatus('err', 'Помилка збереження');
       }
@@ -479,7 +551,6 @@
   async function generateAndCopyReport() {
     const key = todayKey();
     const dayData = data[key] || {};
-
     const orderedNames = uniqueTasks([...tasks, ...Object.keys(dayData)]);
 
     const completed = orderedNames
@@ -492,14 +563,14 @@
     const textarea = document.getElementById('reportText');
 
     if (completed.length === 0) {
-      textarea.value = `Звіт за ${formatShortDate(key)}: виконаних робіт (більше 0) поки немає.`;
+      textarea.value = `Звіт (${currentUser}) за ${formatShortDate(key)}: виконаних робіт (більше 0) поки немає.`;
       title.textContent = '⚠️ Немає робіт із кількістю більше 0 за сьогодні';
       box.style.display = 'block';
       return;
     }
 
     const lines = completed.map((item, idx) => `${idx + 1}. ${item.name} — ${item.count}`);
-    const reportString = `Звіт за ${formatShortDate(key)}:\n` + lines.join('\n');
+    const reportString = `Звіт (${currentUser}) за ${formatShortDate(key)}:\n` + lines.join('\n');
 
     textarea.value = reportString;
     box.style.display = 'block';
@@ -509,19 +580,12 @@
       try {
         await navigator.clipboard.writeText(reportString);
         copied = true;
-      } catch (e) {
-        copied = false;
-      }
+      } catch (e) { copied = false; }
     }
-
     if (!copied) {
       textarea.focus();
       textarea.select();
-      try {
-        copied = document.execCommand('copy');
-      } catch (e) {
-        copied = false;
-      }
+      try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
     }
 
     if (copied) {
@@ -542,6 +606,37 @@
   document.getElementById('todayLabel').textContent = formatDateUA(tk);
   document.getElementById('dateInfo').textContent = formatDateUA(tk);
   document.getElementById('todayColHeader').textContent = `Дата (${tk.slice(5)})`;
+  setUrlUser(currentUser);
+  renderUserSelector();
+
+  const userSelect = document.getElementById('userSelect');
+  const customUserInput = document.getElementById('customUserInput');
+
+  userSelect.addEventListener('change', () => {
+    if (userSelect.value === '__new__') {
+      customUserInput.style.display = 'inline-block';
+      customUserInput.focus();
+      return;
+    }
+    customUserInput.style.display = 'none';
+    currentUser = normalizeUser(userSelect.value);
+    setUrlUser(currentUser);
+    pendingDelete = null;
+    fetchAllData();
+  });
+
+  customUserInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const nextUser = normalizeUser(customUserInput.value);
+      customUserInput.value = '';
+      customUserInput.style.display = 'none';
+      currentUser = nextUser;
+      setUrlUser(currentUser);
+      pendingDelete = null;
+      fetchAllData();
+    }
+  });
 
   document.querySelectorAll('.tab').forEach(tab => {
     tab.addEventListener('click', () => {
@@ -568,9 +663,7 @@
     const finalName = existingName || cleanName;
 
     const key = todayKey();
-    if (!existingName) {
-      tasks.push(finalName);
-    }
+    if (!existingName) tasks.push(finalName);
     if (!data[key]) data[key] = {};
     if (data[key][finalName] === undefined) {
       data[key][finalName] = getTodayCount(finalName);
@@ -584,7 +677,6 @@
   function renderToday() {
     const tbody = document.getElementById('todayBody');
     const empty = document.getElementById('todayEmpty');
-
     tasks = uniqueTasks(tasks);
     document.getElementById('totalCount').textContent = tasks.length;
 
