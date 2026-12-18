@@ -1,71 +1,646 @@
 <!doctype html>
 <html lang="uk">
+
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#172554"><title>Облік виконаних робіт</title>
-<style>
-:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(ellipse at top left,#e0eaff 0,transparent 42%),#f3f6fb}.app{max-width:920px;margin:auto;background:#fff;border:1px solid #e6ebf2;border-radius:22px;box-shadow:0 18px 55px #23395d12;overflow:hidden}.top{padding:28px 32px 24px;background:#172554;color:white}.top h1{font-size:clamp(22px,4vw,30px);margin:0 0 7px;letter-spacing:-.5px}.top p{margin:0;color:#c7d2fe;font-size:14px}.status{display:flex;align-items:center;gap:9px;font-size:13px;margin-top:18px;color:#e0e7ff}.dot{width:9px;height:9px;border-radius:50%;background:#94a3b8}.dot.ok{background:#4ade80}.dot.busy{background:#facc15;animation:pulse 1s infinite}.dot.err{background:#fb7185}@keyframes pulse{50%{opacity:.35}}.toolbar{padding:20px 28px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #edf0f5}.tabs{display:flex;padding:4px;background:#f1f5f9;border-radius:12px;gap:3px}.tab,.btn{border:0;cursor:pointer;font:inherit;font-weight:650;border-radius:9px;transition:.15s}.tab{padding:10px 17px;color:#64748b;background:transparent}.tab.active{background:#fff;color:#1d4ed8;box-shadow:0 2px 7px #0f172a12}.btn{padding:11px 15px}.btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}.btn-light{background:#eef2ff;color:#3345a3}.btn-light:hover{background:#e0e7ff}.add-wrap{margin-left:auto;display:flex;gap:8px;flex:1;max-width:390px;min-width:240px}.add-wrap input{min-width:0;flex:1;border:1px solid #d8e0eb;border-radius:9px;padding:11px 13px;font:inherit;outline:none}.add-wrap input:focus{border-color:#5b83ed;box-shadow:0 0 0 3px #2563eb16}.main{padding:24px 28px 30px}.summary{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#475569;background:#f8fafc;border:1px solid #edf1f6;border-radius:12px;padding:13px 16px;margin-bottom:16px;font-size:14px}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th{text-align:left;color:#64748b;background:#f8fafc;font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding:13px 15px;border-bottom:1px solid #e7edf4}td{padding:13px 15px;border-bottom:1px solid #edf1f5;font-size:15px}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#fafcff}.task-name{font-weight:600}.counter-cell{text-align:center}.counter{display:inline-flex;align-items:center;gap:12px}.counter button{width:36px;height:36px;border:1px solid #dbe3ee;border-radius:10px;background:#fff;color:#1e40af;font-size:21px;line-height:1;cursor:pointer}.counter button:hover:not(:disabled){background:#eff6ff;border-color:#93b4f7}.counter button:disabled{opacity:.35;cursor:not-allowed}.count{min-width:28px;text-align:center;font-size:18px;font-weight:750;font-variant-numeric:tabular-nums}.actions{white-space:nowrap;text-align:right}.icon-btn{border:0;background:transparent;color:#8290a5;border-radius:8px;padding:7px 9px;cursor:pointer;font-size:17px}.icon-btn:hover{background:#f1f5f9;color:#334155}.empty{text-align:center;padding:48px 16px;color:#8793a5}.period-table td:last-child{font-weight:750;color:#1d4ed8;text-align:right}.period-table td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}.period-table th:last-child{text-align:right}.empty[hidden],.view[hidden]{display:none}.modal-backdrop[hidden]{display:none}.modal-backdrop{position:fixed;inset:0;background:#0f172a88;display:grid;place-items:center;padding:18px;z-index:5}.modal{width:min(100%,420px);background:white;border-radius:17px;padding:23px;box-shadow:0 20px 60px #0003}.modal h2{margin:0 0 9px;font-size:20px}.modal p{color:#64748b;line-height:1.5;margin:0 0 20px}.modal-actions{display:flex;justify-content:flex-end;gap:9px}.btn-danger{background:#dc2626;color:white}.btn-danger:hover{background:#b91c1c}.edit-input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;margin:8px 0 18px}.footer{border-top:1px solid #edf0f5;padding:13px 28px;color:#94a3b8;font-size:12px;text-align:center}
-@media(max-width:640px){body{padding:10px}.app{border-radius:16px}.top{padding:23px 20px}.toolbar{padding:15px;gap:9px}.main{padding:17px 14px 22px}.add-wrap{order:3;max-width:none;min-width:100%;margin:0}.tab{padding:9px 13px}.btn{padding:10px 12px}.summary{font-size:13px}th,td{padding:11px 9px}.counter{gap:7px}.counter button{width:34px;height:34px}.task-name{min-width:120px}.footer{padding:12px}}
-</style></head>
-<body><main class="app">
-<header class="top"><h1>Облік виконаних робіт</h1><p id="dateLabel">Завантаження дати…</p><div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Підключення…</span></div></header>
-<nav class="toolbar"><div class="tabs"><button class="tab active" data-view="today">Сьогодні</button><button class="tab" data-view="period">Весь період</button></div><button class="btn btn-light" id="refreshBtn" type="button">↻ Оновити</button><button class="btn btn-light" id="reportBtn" type="button">📄 Сформувати звіт</button><form class="add-wrap" id="addForm"><input id="newTask" maxlength="80" placeholder="Назва нової роботи" required><button class="btn btn-primary" type="submit">+ Додати</button></form></nav>
-<section class="main"><section class="view" id="todayView"><div class="summary"><span>Дата: <strong id="todayDate"></strong></span><span>Робіт у списку: <strong id="taskCount">0</strong></span></div><div class="table-wrap"><table><thead><tr><th>Назва роботи</th><th style="text-align:center">Кількість</th><th></th></tr></thead><tbody id="todayBody"></tbody></table></div><div class="empty" id="todayEmpty" hidden>Список робіт порожній. Додайте першу роботу.</div><section id="reportPanel" hidden style="margin-top:18px;padding:16px;border:1px solid #dbe3ee;border-radius:12px;background:#f8fafc"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><strong id="reportStatus">Текст звіту</strong><button class="btn btn-light" id="closeReportBtn" type="button">Закрити</button></div><textarea id="reportText" readonly rows="7" style="display:block;width:100%;resize:vertical;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:14px/1.6 ui-monospace,monospace"></textarea><p style="margin:9px 0 0;color:#64748b;font-size:13px">Якщо копіювання не спрацювало автоматично, виділіть текст і натисніть Ctrl+C.</p></section></section>
-<section class="view" id="periodView" hidden><div class="summary"><span>Підсумок за весь період</span><span>Робіт із результатом: <strong id="periodCount">0</strong></span></div><div class="table-wrap"><table class="period-table"><thead><tr><th>Назва роботи</th><th>Загальна кількість</th></tr></thead><tbody id="periodBody"></tbody></table></div><div class="empty" id="periodEmpty" hidden>Поки немає виконаних робіт із кількістю більше нуля.</div></section></section>
-<footer class="footer">Зміни зберігаються автоматично після кожного натискання.</footer></main>
-<div class="modal-backdrop" id="modal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle"></h2><p id="modalText"></p><input class="edit-input" id="modalInput" hidden maxlength="80"><div class="modal-actions"><button class="btn btn-light" id="modalCancel" type="button">Скасувати</button><button class="btn btn-danger" id="modalConfirm" type="button">Підтвердити</button></div></div></div>
-<script>
-'use strict';
-const API_URL='https://script.google.com/macros/s/AKfycbwE7XirKke96FDNJw0D1m9I_ECmTmZ67grXjbOpbJuj3wiun2dFU88FZ_MVxG0Y_rtmzw/exec';
-const userId=new URLSearchParams(location.search).get('user');
-let tasks=[],data={},view='today',modalAction=null,saveQueue=Promise.resolve();
-const $=id=>document.getElementById(id);
-function localDateKey(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
-function dateUA(key){return new Date(`${key}T12:00:00`).toLocaleDateString('uk-UA',{day:'numeric',month:'long',year:'numeric'})}
-function status(kind,message){$('statusDot').className='dot '+kind;$('statusText').textContent=message}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function countForToday(task){return Number((data[localDateKey()]||{})[task]||0)}
-async function apiGet(){const r=await fetch(`${API_URL}?user=${encodeURIComponent(userId)}&t=${Date.now()}`);const j=await r.json();if(j.status!=='ok')throw Error(j.message||'Не вдалося завантажити дані');tasks=j.tasks||[];data=j.data||{};render();}
-async function apiPost(payload){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...payload,userId})});const j=await r.json();if(j.status!=='ok')throw Error(j.message||'Помилка запису');return j}
-async function refresh(){if(!userId){status('err','У посиланні відсутній ID користувача (?user=...)');return}if(!API_URL.startsWith('https://')){status('err','Спочатку вкажіть URL Google Apps Script у index.html');return}status('busy','Завантаження…');try{await apiGet();status('ok','Дані синхронізовано')}catch(e){status('err',e.message)}}
-function render(){const key=localDateKey();$('dateLabel').textContent=dateUA(key);$('todayDate').textContent=dateUA(key);$('taskCount').textContent=tasks.length;
-$('todayBody').innerHTML=tasks.map(t=>{const n=countForToday(t);return `<tr><td class="task-name">${esc(t)}</td><td class="counter-cell"><div class="counter"><button type="button" aria-label="Зменшити ${esc(t)}" onclick="changeCount('${encodeURIComponent(t)}',-1)" ${n===0?'disabled':''}>−</button><span class="count">${n}</span><button type="button" aria-label="Збільшити ${esc(t)}" onclick="changeCount('${encodeURIComponent(t)}',1)">+</button></div></td><td class="actions"><button class="icon-btn" type="button" title="Змінити назву" aria-label="Змінити назву" onclick="editTask('${encodeURIComponent(t)}')">✎</button><button class="icon-btn" type="button" title="Видалити роботу" aria-label="Видалити роботу" onclick="askDelete('${encodeURIComponent(t)}')">🗑</button></td></tr>`}).join('');
-$('todayEmpty').hidden=tasks.length!==0;
-const totals={};for(const day of Object.keys(data)){for(const [name,value] of Object.entries(data[day]||{})){const n=Number(value)||0;if(n>0)totals[name]=(totals[name]||0)+n}}
-const rows=Object.entries(totals).filter(([,n])=>n>0);$('periodCount').textContent=rows.length;$('periodBody').innerHTML=rows.map(([name,n])=>`<tr><td class="task-name">${esc(name)}</td><td>${n}</td></tr>`).join('');$('periodEmpty').hidden=rows.length>0;
-$('todayView').hidden=view!=='today';$('periodView').hidden=view!=='period';document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));}
-window.changeCount=(encoded,delta)=>{const task=decodeURIComponent(encoded),date=localDateKey(),old=countForToday(task),next=Math.max(0,old+delta);if(next===old)return;data[date]??={};if(next===0)delete data[date][task];else data[date][task]=next;render();status('busy','Збереження…');saveQueue=saveQueue.then(()=>apiPost({action:'set',date,task,count:next})).then(()=>status('ok','Збережено')).catch(e=>{status('err','Не збережено: '+e.message);return apiGet().catch(()=>{})});};
-function openModal({title,text,input=false,value='',confirm='Підтвердити',action}){$('modalTitle').textContent=title;$('modalText').textContent=text;$('modalInput').hidden=!input;$('modalInput').value=value;$('modalConfirm').textContent=confirm;modalAction=action;$('modal').hidden=false;if(input)$('modalInput').focus()}
-function closeModal(){$('modal').hidden=true;modalAction=null}
-$('modalCancel').onclick=closeModal;$('modalConfirm').onclick=async()=>{if(!modalAction)return;const action=modalAction;const value=$('modalInput').value.trim();if(action.type==='rename'&&!value){$('modalInput').focus();return}closeModal();status('busy','Збереження…');try{if(action.type==='delete'){await apiPost({action:'deleteTask',task:action.task})}else if(action.type==='rename'){await apiPost({action:'renameTask',oldTask:action.task,newTask:value})}await apiGet();status('ok','Збережено')}catch(e){status('err',e.message);await apiGet().catch(()=>{})}};
-window.askDelete=encoded=>{const task=decodeURIComponent(encoded);openModal({title:'Видалити роботу?',text:`Робота «${task}» та всі її записи за попередні дні будуть видалені. Цю дію неможливо скасувати.`,confirm:'Видалити повністю',action:{type:'delete',task}})};
-window.editTask=encoded=>{const task=decodeURIComponent(encoded);openModal({title:'Змінити назву роботи',text:'Історія виконання залишиться прив’язаною до цієї роботи.',input:true,value:task,confirm:'Зберегти',action:{type:'rename',task}})};
-$('addForm').addEventListener('submit',async e=>{e.preventDefault();const input=$('newTask'),task=input.value.trim();if(!task)return;input.disabled=true;status('busy','Додавання роботи…');try{await apiPost({action:'addTask',task});input.value='';await apiGet();status('ok','Роботу додано')}catch(err){status('err',err.message)}finally{input.disabled=false}});
-function formatReportDate(key){const [y,m,d]=key.split('-');return `${d}.${m}.${y}`}
-async function generateReport(){
-  const key=localDateKey();
-  const completed=tasks.map(task=>({task,count:Number((data[key]||{})[task]||0)})).filter(item=>item.count>0);
-  const report=completed.length
-    ? `Звіт за ${formatReportDate(key)}\n${completed.map((item,index)=>`${index+1}. ${item.task} — ${item.count}`).join('\n')}`
-    : `Звіт за ${formatReportDate(key)}\nЗа сьогодні немає виконаних робіт.`;
-  $('reportText').value=report;
-  $('reportPanel').hidden=false;
-  try{
-    if(navigator.clipboard && window.isSecureContext){
-      await navigator.clipboard.writeText(report);
-      $('reportStatus').textContent='✓ Звіт скопійовано. Можна вставити через Ctrl+V';
-    }else{
-      $('reportText').focus();$('reportText').select();
-      const copied=document.execCommand('copy');
-      $('reportStatus').textContent=copied?'✓ Звіт скопійовано. Можна вставити через Ctrl+V':'Текст звіту готовий — скопіюйте його вручну';
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#172554">
+  <title>Облік виконаних робіт</title>
+  <style>
+    :root {
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+      font-synthesis: none
     }
-  }catch(error){
-    $('reportText').focus();$('reportText').select();
-    $('reportStatus').textContent='Текст звіту готовий — скопіюйте його через Ctrl+C';
-  }
-}
-$('reportBtn').addEventListener('click',generateReport);
-$('closeReportBtn').addEventListener('click',()=>{$('reportPanel').hidden=true});
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;render()}));$('refreshBtn').addEventListener('click',refresh);
-refresh();
-</script></body></html>
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 28px 16px;
+      background: radial-gradient(ellipse at top left, #e0eaff 0, transparent 42%), #f3f6fb
+    }
+
+    .app {
+      max-width: 920px;
+      margin: auto;
+      background: #fff;
+      border: 1px solid #e6ebf2;
+      border-radius: 22px;
+      box-shadow: 0 18px 55px #23395d12;
+      overflow: hidden
+    }
+
+    .top {
+      padding: 28px 32px 24px;
+      background: #172554;
+      color: white
+    }
+
+    .top h1 {
+      font-size: clamp(22px, 4vw, 30px);
+      margin: 0 0 7px;
+      letter-spacing: -.5px
+    }
+
+    .top p {
+      margin: 0;
+      color: #c7d2fe;
+      font-size: 14px
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      margin-top: 18px;
+      color: #e0e7ff
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #94a3b8
+    }
+
+    .dot.ok {
+      background: #4ade80
+    }
+
+    .dot.busy {
+      background: #facc15;
+      animation: pulse 1s infinite
+    }
+
+    .dot.err {
+      background: #fb7185
+    }
+
+    @keyframes pulse {
+      50% {
+        opacity: .35
+      }
+    }
+
+    .toolbar {
+      padding: 20px 28px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      border-bottom: 1px solid #edf0f5;
+      background: #fff
+    }
+
+    .toolbar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap
+    }
+
+    .toolbar .add-wrap {
+      margin: 0;
+      max-width: none;
+      width: 100%;
+      flex: none;
+      padding-top: 14px;
+      border-top: 1px solid #edf0f5
+    }
+
+    .toolbar .add-wrap input {
+      min-height: 44px
+    }
+
+    .toolbar .btn {
+      min-height: 42px
+    }
+
+    .toolbar .tab {
+      min-height: 40px
+    }
+
+    .tabs {
+      display: flex;
+      padding: 4px;
+      background: #f1f5f9;
+      border-radius: 12px;
+      gap: 3px
+    }
+
+    .tab,
+    .btn {
+      border: 0;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 650;
+      border-radius: 9px;
+      transition: .15s
+    }
+
+    .tab {
+      padding: 10px 17px;
+      color: #64748b;
+      background: transparent
+    }
+
+    .tab.active {
+      background: #fff;
+      color: #1d4ed8;
+      box-shadow: 0 2px 7px #0f172a12
+    }
+
+    .btn {
+      padding: 11px 15px
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      color: #fff
+    }
+
+    .btn-primary:hover {
+      background: #1d4ed8
+    }
+
+    .btn-light {
+      background: #eef2ff;
+      color: #3345a3
+    }
+
+    .btn-light:hover {
+      background: #e0e7ff
+    }
+
+    .add-wrap {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      max-width: 390px;
+      min-width: 240px
+    }
+
+    .add-wrap input {
+      min-width: 0;
+      flex: 1;
+      border: 1px solid #d8e0eb;
+      border-radius: 9px;
+      padding: 11px 13px;
+      font: inherit;
+      outline: none
+    }
+
+    .add-wrap input:focus {
+      border-color: #5b83ed;
+      box-shadow: 0 0 0 3px #2563eb16
+    }
+
+    .main {
+      padding: 24px 28px 30px
+    }
+
+    .summary {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #edf1f6;
+      border-radius: 12px;
+      padding: 13px 16px;
+      margin-bottom: 16px;
+      font-size: 14px
+    }
+
+    .table-wrap {
+      overflow-x: auto
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse
+    }
+
+    th {
+      text-align: left;
+      color: #64748b;
+      background: #f8fafc;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      padding: 13px 15px;
+      border-bottom: 1px solid #e7edf4
+    }
+
+    td {
+      padding: 13px 15px;
+      border-bottom: 1px solid #edf1f5;
+      font-size: 15px
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0
+    }
+
+    tbody tr:hover {
+      background: #fafcff
+    }
+
+    .task-name {
+      font-weight: 600
+    }
+
+    .counter-cell {
+      text-align: center
+    }
+
+    .counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px
+    }
+
+    .counter button {
+      width: 36px;
+      height: 36px;
+      border: 1px solid #dbe3ee;
+      border-radius: 10px;
+      background: #fff;
+      color: #1e40af;
+      font-size: 21px;
+      line-height: 1;
+      cursor: pointer
+    }
+
+    .counter button:hover:not(:disabled) {
+      background: #eff6ff;
+      border-color: #93b4f7
+    }
+
+    .counter button:disabled {
+      opacity: .35;
+      cursor: not-allowed
+    }
+
+    .count {
+      min-width: 28px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums
+    }
+
+    .actions {
+      white-space: nowrap;
+      text-align: right
+    }
+
+    .icon-btn {
+      border: 0;
+      background: transparent;
+      color: #8290a5;
+      border-radius: 8px;
+      padding: 7px 9px;
+      cursor: pointer;
+      font-size: 17px
+    }
+
+    .icon-btn:hover {
+      background: #f1f5f9;
+      color: #334155
+    }
+
+    .empty {
+      text-align: center;
+      padding: 48px 16px;
+      color: #8793a5
+    }
+
+    .period-table td:last-child {
+      font-weight: 750;
+      color: #1d4ed8;
+      text-align: right
+    }
+
+    .period-table td:nth-child(2) {
+      text-align: right;
+      font-variant-numeric: tabular-nums
+    }
+
+    .period-table th:last-child {
+      text-align: right
+    }
+
+    .empty[hidden],
+    .view[hidden] {
+      display: none
+    }
+
+    .modal-backdrop[hidden] {
+      display: none
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: #0f172a88;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      z-index: 5
+    }
+
+    .modal {
+      width: min(100%, 420px);
+      background: white;
+      border-radius: 17px;
+      padding: 23px;
+      box-shadow: 0 20px 60px #0003
+    }
+
+    .modal h2 {
+      margin: 0 0 9px;
+      font-size: 20px
+    }
+
+    .modal p {
+      color: #64748b;
+      line-height: 1.5;
+      margin: 0 0 20px
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 9px
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      color: white
+    }
+
+    .btn-danger:hover {
+      background: #b91c1c
+    }
+
+    .edit-input {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font: inherit;
+      margin: 8px 0 18px
+    }
+
+    .footer {
+      border-top: 1px solid #edf0f5;
+      padding: 13px 28px;
+      color: #94a3b8;
+      font-size: 12px;
+      text-align: center
+    }
+
+    @media(max-width:640px) {
+      body {
+        padding: 10px
+      }
+
+      .app {
+        border-radius: 16px
+      }
+
+      .top {
+        padding: 23px 20px
+      }
+
+      .toolbar {
+        padding: 15px;
+        gap: 13px
+      }
+
+      .toolbar-top {
+        align-items: stretch;
+        flex-direction: column
+      }
+
+      .toolbar-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%
+      }
+
+      .toolbar-actions .btn {
+        width: 100%;
+        padding: 10px 8px
+      }
+
+      .tabs {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr
+      }
+
+      .tab {
+        padding: 9px 8px
+      }
+
+      .toolbar .add-wrap {
+        display: flex;
+        max-width: none;
+        min-width: 0;
+        gap: 8px
+      }
+
+      .toolbar .add-wrap input {
+        width: 0;
+        min-width: 0
+      }
+
+      .toolbar .add-wrap button {
+        white-space: nowrap
+      }
+
+      .main {
+        padding: 17px 14px 22px
+      }
+
+      .btn {
+        padding: 10px 12px
+      }
+
+      .summary {
+        font-size: 13px
+      }
+
+      th,
+      td {
+        padding: 11px 9px
+      }
+
+      .counter {
+        gap: 7px
+      }
+
+      .counter button {
+        width: 34px;
+        height: 34px
+      }
+
+      .task-name {
+        min-width: 120px
+      }
+
+      .footer {
+        padding: 12px
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <header class="top">
+      <h1>Облік виконаних робіт</h1>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Підключення…</span></div>
+    </header>
+    <nav class="toolbar">
+      <div class="toolbar-top">
+        <div class="tabs"><button class="tab active" data-view="today">Сьогодні</button><button class="tab"
+            data-view="period">Весь період</button></div>
+        <div class="toolbar-actions"><button class="btn btn-light" id="refreshBtn" type="button">↻
+            Оновити</button><button class="btn btn-light" id="reportBtn" type="button">📄 Сформувати звіт</button></div>
+      </div>
+      <form class="add-wrap" id="addForm"><input id="newTask" maxlength="80" placeholder="Назва нової роботи"
+          required><button class="btn btn-primary" type="submit">+ Додати роботу</button></form>
+    </nav>
+    <section class="main">
+      <section class="view" id="todayView">
+        <div class="summary"><span>Дата: <strong id="todayDate"></strong></span><span>Робіт у списку: <strong
+              id="taskCount">0</strong></span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Назва роботи</th>
+                <th style="text-align:center">Кількість</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="todayBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="todayEmpty" hidden>Список робіт порожній. Додайте першу роботу.</div>
+        <section id="reportPanel" hidden
+          style="margin-top:18px;padding:16px;border:1px solid #dbe3ee;border-radius:12px;background:#f8fafc">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><strong
+              id="reportStatus">Текст звіту</strong><button class="btn btn-light" id="closeReportBtn"
+              type="button">Закрити</button></div><textarea id="reportText" readonly rows="7"
+            style="display:block;width:100%;resize:vertical;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:14px/1.6 ui-monospace,monospace"></textarea>
+          <p style="margin:9px 0 0;color:#64748b;font-size:13px">Якщо копіювання не спрацювало автоматично, виділіть
+            текст і натисніть Ctrl+C.</p>
+        </section>
+      </section>
+      <section class="view" id="periodView" hidden>
+        <div class="summary"><span>Підсумок за весь період</span><span>Робіт із результатом: <strong
+              id="periodCount">0</strong></span></div>
+        <div class="table-wrap">
+          <table class="period-table">
+            <thead>
+              <tr>
+                <th>Назва роботи</th>
+                <th>Загальна кількість</th>
+              </tr>
+            </thead>
+            <tbody id="periodBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="periodEmpty" hidden>Поки немає виконаних робіт із кількістю більше нуля.</div>
+      </section>
+    </section>
+    <footer class="footer">Зміни зберігаються автоматично після кожного натискання.</footer>
+  </main>
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle"></h2>
+      <p id="modalText"></p><input class="edit-input" id="modalInput" hidden maxlength="80">
+      <div class="modal-actions"><button class="btn btn-light" id="modalCancel" type="button">Скасувати</button><button
+          class="btn btn-danger" id="modalConfirm" type="button">Підтвердити</button></div>
+    </div>
+  </div>
+  <script>
+    'use strict';
+    // Вставте сюди URL /exec саме цього Apps Script deployment.
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwE7XirKke96FDNJw0D1m9I_ECmTmZ67grXjbOpbJuj3wiun2dFU88FZ_MVxG0Y_rtmzw/exec';
+    const userId = new URLSearchParams(location.search).get('user');
+    let tasks = [], data = {}, view = 'today', modalAction = null, saveQueue = Promise.resolve();
+    const $ = id => document.getElementById(id);
+    function localDateKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+    function dateUA(key) { return new Date(`${key}T12:00:00`).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) }
+    function status(kind, message) { $('statusDot').className = 'dot ' + kind; $('statusText').textContent = message }
+    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
+    function countForToday(task) { return Number((data[localDateKey()] || {})[task] || 0) }
+    async function apiGet() { const r = await fetch(`${API_URL}?user=${encodeURIComponent(userId)}&t=${Date.now()}`); const j = await r.json(); if (j.status !== 'ok') throw Error((j.message || 'Не вдалося завантажити дані') + ' [сервер: ' + (j.version || 'версія не визначена') + ']'); tasks = j.tasks || []; data = j.data || {}; render(); }
+    async function apiPost(payload) { const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...payload, userId }) }); const j = await r.json(); if (j.status !== 'ok') throw Error((j.message || 'Помилка запису') + ' [сервер: ' + (j.version || 'версія не визначена') + ']'); return j }
+    async function refresh() { if (!userId) { status('err', 'У посиланні відсутній ID користувача (?user=...)'); return } if (!API_URL.startsWith('https://')) { status('err', 'Спочатку вкажіть URL Google Apps Script у index.html'); return } status('busy', 'Завантаження…'); try { await apiGet(); status('ok', 'Дані синхронізовано') } catch (e) { status('err', e.message) } }
+    function render() {
+      const key = localDateKey(); $('todayDate').textContent = dateUA(key); $('taskCount').textContent = tasks.length;
+      $('todayBody').innerHTML = tasks.map(t => { const n = countForToday(t); return `<tr><td class="task-name">${esc(t)}</td><td class="counter-cell"><div class="counter"><button type="button" aria-label="Зменшити ${esc(t)}" onclick="changeCount('${encodeURIComponent(t)}',-1)" ${n === 0 ? 'disabled' : ''}>−</button><span class="count">${n}</span><button type="button" aria-label="Збільшити ${esc(t)}" onclick="changeCount('${encodeURIComponent(t)}',1)">+</button></div></td><td class="actions"><button class="icon-btn" type="button" title="Змінити назву" aria-label="Змінити назву" onclick="editTask('${encodeURIComponent(t)}')">✎</button><button class="icon-btn" type="button" title="Видалити роботу" aria-label="Видалити роботу" onclick="askDelete('${encodeURIComponent(t)}')">🗑</button></td></tr>` }).join('');
+      $('todayEmpty').hidden = tasks.length !== 0;
+      const totals = {}; for (const day of Object.keys(data)) { for (const [name, value] of Object.entries(data[day] || {})) { const n = Number(value) || 0; if (n > 0) totals[name] = (totals[name] || 0) + n } }
+      const rows = Object.entries(totals).filter(([, n]) => n > 0); $('periodCount').textContent = rows.length; $('periodBody').innerHTML = rows.map(([name, n]) => `<tr><td class="task-name">${esc(name)}</td><td>${n}</td></tr>`).join(''); $('periodEmpty').hidden = rows.length > 0;
+      $('todayView').hidden = view !== 'today'; $('periodView').hidden = view !== 'period'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    }
+    window.changeCount = (encoded, delta) => { const task = decodeURIComponent(encoded), date = localDateKey(), old = countForToday(task), next = Math.max(0, old + delta); if (next === old) return; data[date] ??= {}; if (next === 0) delete data[date][task]; else data[date][task] = next; render(); status('busy', 'Збереження…'); saveQueue = saveQueue.then(() => apiPost({ action: 'set', date, task, count: next })).then(() => status('ok', 'Збережено')).catch(e => { status('err', 'Не збережено: ' + e.message); return apiGet().catch(() => { }) }); };
+    function openModal({ title, text, input = false, value = '', confirm = 'Підтвердити', action }) { $('modalTitle').textContent = title; $('modalText').textContent = text; $('modalInput').hidden = !input; $('modalInput').value = value; $('modalConfirm').textContent = confirm; modalAction = action; $('modal').hidden = false; if (input) $('modalInput').focus() }
+    function closeModal() { $('modal').hidden = true; modalAction = null }
+    $('modalCancel').onclick = closeModal; $('modalConfirm').onclick = async () => { if (!modalAction) return; const action = modalAction; const value = $('modalInput').value.trim(); if (action.type === 'rename' && !value) { $('modalInput').focus(); return } closeModal(); status('busy', 'Збереження…'); try { if (action.type === 'delete') { await apiPost({ action: 'deleteTask', task: action.task }) } else if (action.type === 'rename') { await apiPost({ action: 'renameTask', oldTask: action.task, newTask: value }) } await apiGet(); status('ok', 'Збережено') } catch (e) { status('err', e.message); await apiGet().catch(() => { }) } };
+    window.askDelete = encoded => { const task = decodeURIComponent(encoded); openModal({ title: 'Видалити роботу?', text: `Робота «${task}» та всі її записи за попередні дні будуть видалені. Цю дію неможливо скасувати.`, confirm: 'Видалити повністю', action: { type: 'delete', task } }) };
+    window.editTask = encoded => { const task = decodeURIComponent(encoded); openModal({ title: 'Змінити назву роботи', text: 'Історія виконання залишиться прив’язаною до цієї роботи.', input: true, value: task, confirm: 'Зберегти', action: { type: 'rename', task } }) };
+    $('addForm').addEventListener('submit', async e => { e.preventDefault(); const input = $('newTask'), task = input.value.trim(); if (!task) return; input.disabled = true; status('busy', 'Додавання роботи…'); try { await apiPost({ action: 'addTask', task }); input.value = ''; await apiGet(); status('ok', 'Роботу додано') } catch (err) { status('err', err.message) } finally { input.disabled = false } });
+    function formatReportDate(key) { const [y, m, d] = key.split('-'); return `${d}.${m}.${y}` }
+    async function generateReport() {
+      const key = localDateKey();
+      const completed = tasks.map(task => ({ task, count: Number((data[key] || {})[task] || 0) })).filter(item => item.count > 0);
+      const report = completed.length
+        ? `Звіт за ${formatReportDate(key)}\n${completed.map((item, index) => `${index + 1}. ${item.task} — ${item.count}`).join('\n')}`
+        : `Звіт за ${formatReportDate(key)}\nЗа сьогодні немає виконаних робіт.`;
+      $('reportText').value = report;
+      $('reportPanel').hidden = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(report);
+          $('reportStatus').textContent = '✓ Звіт скопійовано. Можна вставити через Ctrl+V';
+        } else {
+          $('reportText').focus(); $('reportText').select();
+          const copied = document.execCommand('copy');
+          $('reportStatus').textContent = copied ? '✓ Звіт скопійовано. Можна вставити через Ctrl+V' : 'Текст звіту готовий — скопіюйте його вручну';
+        }
+      } catch (error) {
+        $('reportText').focus(); $('reportText').select();
+        $('reportStatus').textContent = 'Текст звіту готовий — скопіюйте його через Ctrl+C';
+      }
+    }
+    $('reportBtn').addEventListener('click', generateReport);
+    $('closeReportBtn').addEventListener('click', () => { $('reportPanel').hidden = true });
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { view = b.dataset.view; render() })); $('refreshBtn').addEventListener('click', refresh);
+    refresh();
+  </script>
+</body>
+
+</html>
