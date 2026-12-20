@@ -51,7 +51,32 @@ function dateUA(key){return new Date(`${key}T12:00:00`).toLocaleDateString('uk-U
 function status(kind,message){$('statusDot').className='dot '+kind;$('statusText').textContent=message}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function countForToday(taskId){return Number((data[localDateKey()]||{})[taskId]||0)}
-async function apiGet(){const r=await fetch(`${API_URL}?user=${encodeURIComponent(userId)}&t=${Date.now()}`);const j=await r.json();if(j.status!=='ok')throw Error(j.message||'Не вдалося завантажити дані');tasks=j.tasks||[];data=j.data||{};render()}
+function taskNameOf(value){
+ if(typeof value==='string'||typeof value==='number')return String(value);
+ if(!value||typeof value!=='object')return '';
+ if(Array.isArray(value))return taskNameOf(value[2]??value[1]??value[0]);
+ for(const key of ['name','task','title','value','label','text']){
+  if(value[key]!==undefined&&value[key]!==null){
+   const found=taskNameOf(value[key]);if(found)return found;
+  }
+ }
+ return '';
+}
+function normalizeTaskRecord(raw,index){
+ const name=taskNameOf(raw);
+ const taskId=raw&&typeof raw==='object'&&!Array.isArray(raw)
+  ? String(raw.taskId??raw.id??raw.task_id??'')
+  : (typeof raw==='string'?raw:'');
+ return {taskId:taskId||`legacy_${index}_${encodeURIComponent(name)}`,name,sortOrder:Number(raw&&raw.sortOrder)||index+1};
+}
+async function apiGet(){
+ const r=await fetch(`${API_URL}?user=${encodeURIComponent(userId)}&t=${Date.now()}`);
+ const j=await r.json();
+ if(j.status!=='ok')throw Error(j.message||'Не вдалося завантажити дані');
+ tasks=(Array.isArray(j.tasks)?j.tasks:[]).map(normalizeTaskRecord).filter(t=>t.name);
+ data=j.data||{};
+ render();
+}
 async function apiPost(payload){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...payload,userId})});const j=await r.json();if(j.status!=='ok')throw Error(j.message||'Помилка запису');return j.result}
 async function refresh(){if(!userId){status('err','У посиланні відсутній ID користувача (?user=...)');return}if(!API_URL.startsWith('https://')){status('err','Спочатку вкажіть URL Google Apps Script у index.html');return}status('busy','Завантаження…');try{await apiGet();status('ok','Дані синхронізовано')}catch(e){status('err',e.message)}}
 function render(){
