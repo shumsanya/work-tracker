@@ -109,7 +109,7 @@ $('addForm').addEventListener('submit',async e=>{e.preventDefault();const input=
 $('reportBtn').addEventListener('click',async()=>{
  const key=localDateKey(),items=tasks.map(t=>({name:String(t.name??'').trim(),count:Number(countForToday(t.taskId))})).filter(x=>x.name&&x.count>0);
  const report=[`Звіт за ${key.split('-').reverse().join('.')}:`,...items.map((x,i)=>`${i+1}. ${x.name} — ${x.count}`)].join('\n');
- try{await navigator.clipboard.writeText(report);status('ok','Звіт скопійовано в буфер обміну')}
+ try{await navigator.clipboard.writeText(report);status('ok','Звіт скопійовано в буфер обміну.')}
  catch(_){window.prompt('Скопіюйте текст звіту:',report);status('err','Скопіюйте звіт із вікна браузера вручну')}
 });
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;render()}));$('refreshBtn').addEventListener('click',refresh);
