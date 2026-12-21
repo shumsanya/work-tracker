@@ -107,8 +107,8 @@ window.askArchive=taskId=>{const t=tasks.find(x=>x.taskId===taskId);if(!t)return
 window.editTask=taskId=>{const t=tasks.find(x=>x.taskId===taskId);if(!t)return;openModal({title:'Змінити назву роботи',text:'Уся попередня історія залишиться прив’язаною до цієї роботи.',input:true,value:t.name,confirm:'Зберегти',action:{type:'rename',taskId}})};
 $('addForm').addEventListener('submit',async e=>{e.preventDefault();const input=$('newTask'),task=input.value.trim();if(!task)return;input.disabled=true;status('busy','Додавання роботи…');try{await apiPost({action:'addTask',task});input.value='';await apiGet();status('ok','Роботу додано')}catch(err){status('err',err.message)}finally{input.disabled=false}});
 $('reportBtn').addEventListener('click',async()=>{
- const key=localDateKey(),items=tasks.map(t=>({name:t.name,count:countForToday(t.taskId)})).filter(x=>x.count>0);
- const report=`Звіт за ${dateUA(key)}${items.length?'\\n'+items.map((x,i)=>`${i+1}. ${x.name} — ${x.count}`).join('\\n'):'\\nНемає виконаних робіт.'}`;
+ const key=localDateKey(),items=tasks.map(t=>({name:String(t.name??'').trim(),count:Number(countForToday(t.taskId))})).filter(x=>x.name&&x.count>0);
+ const report=[`Звіт за ${key.split('-').reverse().join('.')}:`,...items.map((x,i)=>`${i+1}. ${x.name} — ${x.count}`)].join('\n');
  try{await navigator.clipboard.writeText(report);status('ok','Звіт скопійовано в буфер обміну')}
  catch(_){window.prompt('Скопіюйте текст звіту:',report);status('err','Скопіюйте звіт із вікна браузера вручну')}
 });
