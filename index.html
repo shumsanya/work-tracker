@@ -91,7 +91,7 @@ function render(){
 window.changeCount=async(taskId,delta)=>{
  if(busyTasks.has(taskId))return;
  busyTasks.add(taskId);render();status('busy','Збереження…');
- try{const result=await apiPost({action:'adjustCount',date:localDateKey(),taskId,delta});data[ result.date ]??={};if(result.count>0)data[result.date][taskId]=result.count;else delete data[result.date][taskId];status('ok','Збережено')}
+ try{await apiPost({action:'adjustCount',date:localDateKey(),taskId,delta});await apiGet();status('ok','Збережено')}
  catch(e){status('err','Не збережено: '+e.message);await apiGet().catch(()=>{})}
  finally{busyTasks.delete(taskId);render()}
 };
@@ -108,9 +108,29 @@ window.editTask=taskId=>{const t=tasks.find(x=>x.taskId===taskId);if(!t)return;o
 $('addForm').addEventListener('submit',async e=>{e.preventDefault();const input=$('newTask'),task=input.value.trim();if(!task)return;input.disabled=true;status('busy','Додавання роботи…');try{await apiPost({action:'addTask',task});input.value='';await apiGet();status('ok','Роботу додано')}catch(err){status('err',err.message)}finally{input.disabled=false}});
 $('reportBtn').addEventListener('click',async()=>{
  const key=localDateKey(),items=tasks.map(t=>({name:String(t.name??'').trim(),count:Number(countForToday(t.taskId))})).filter(x=>x.name&&x.count>0);
- const report=[`Звіт за ${key.split('-').reverse().join('.')}:`,...items.map((x,i)=>`${i+1}. ${x.name} — ${x.count}`)].join('\n');
- try{await navigator.clipboard.writeText(report);status('ok','Звіт скопійовано в буфер обміну.')}
- catch(_){window.prompt('Скопіюйте текст звіту:',report);status('err','Скопіюйте звіт із вікна браузера вручну')}
+ const report=[`Звіт за ${dateUA(key)} р.`,...items.map((x,i)=>`${i+1}. ${x.name} — ${x.count}`)].join('\r\n');
+ let copied=false;
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   await navigator.clipboard.writeText(report);
+   copied=true;
+  }
+ }catch(_){}
+ if(!copied){
+  const area=document.createElement('textarea');
+  area.value=report;
+  area.setAttribute('readonly','');
+  area.style.position='fixed';
+  area.style.opacity='0';
+  area.style.pointerEvents='none';
+  document.body.appendChild(area);
+  area.select();
+  area.setSelectionRange(0,area.value.length);
+  try{copied=document.execCommand('copy')}catch(_){}
+  area.remove();
+ }
+ if(copied){status('ok','Звіт скопійовано в буфер обміну.')}
+ else{window.prompt('Скопіюйте текст звіту:',report);status('err','Скопіюйте звіт із вікна браузера вручну')}
 });
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;render()}));$('refreshBtn').addEventListener('click',refresh);
 refresh();
